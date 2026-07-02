@@ -1,0 +1,87 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id              Int        @id @default(autoincrement())
+  email           String     @unique
+  passwordHash    String
+  role            String     // "ADMIN" | "MEMBER" | "GUEST"
+  name            String
+  guestExpiresAt  DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  auditLogs       AuditLog[]
+}
+
+model Room {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  icon      String
+  createdAt DateTime @default(now())
+  devices   Device[]
+}
+
+model Device {
+  id           Int           @id @default(autoincrement())
+  name         String
+  type         String        // "LIGHT" | "THERMOSTAT" | "CAMERA" | "LOCK" | "SENSOR" | "SPEAKER"
+  status       String        // "ONLINE" | "OFFLINE"
+  stateJson    String        // JSON configuration of current device values
+  roomId       Int
+  room         Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  sceneActions SceneAction[]
+  energyRecords EnergyRecord[]
+}
+
+model Scene {
+  id           Int           @id @default(autoincrement())
+  name         String        @unique
+  icon         String
+  isActive     Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  sceneActions SceneAction[]
+}
+
+model SceneAction {
+  id              Int    @id @default(autoincrement())
+  sceneId         Int
+  scene           Scene  @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  deviceId        Int
+  device          Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  targetStateJson String // JSON target device state when scene is run
+}
+
+model Automation {
+  id                   Int      @id @default(autoincrement())
+  name                 String
+  triggerType          String   // "SENSOR" | "TIME" | "STATE"
+  triggerConditionJson String   // JSON containing condition configs
+  actionTargetJson     String   // JSON containing target actions (device, target state)
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  createdAt DateTime @default(now())
+}
+
+model EnergyRecord {
+  id             Int      @id @default(autoincrement())
+  deviceId       Int
+  device         Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  consumptionKwh Float
+  timestamp      DateTime @default(now())
+}
